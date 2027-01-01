@@ -10,18 +10,20 @@ import { useAppStore } from '@/store/app'
 const app = useAppStore()
 
 export const toWebClientLink = (row) => {
-  //v2
-  console.log(app.setting.rustdeskConfig)
-  window.open(`${app.setting.rustdeskConfig.api_server}/webclient2/#/${row.id}`)
+  const cfg = app.setting.rustdeskConfig || {}
+  if (cfg.id_server) localStorage.setItem('custom-rendezvous-server', cfg.id_server)
+  if (cfg.key) localStorage.setItem('key', cfg.key)
+  if (cfg.api_server) localStorage.setItem('api-server', cfg.api_server)
+  window.open(`${cfg.api_server}/webclient/#/?id=${row.id}`)
 }
 
 export async function getPeerSlat (id) {
-  const [addr, port] = app.setting.rustdeskConfig.id_server.split(':')
-  if (!addr) {
+  const apiBase = (app.setting.rustdeskConfig.api_server || location.origin).replace(/\/+$/, '')
+  if (!apiBase) {
     return
   }
-  const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
-  const ws = new Websock(`${scheme}://${addr}:21118`, true)
+  const wsBase = apiBase.replace(/^http/, 'ws')
+  const ws = new Websock(`${wsBase}/ws/id`, true)
   await ws.open()
   const conn_type = rendezvous.ConnType.DEFAULT_CONN
   const nat_type = rendezvous.NatType.SYMMETRIC
@@ -65,7 +67,7 @@ export async function getPeerSlat (id) {
     const uuid = rr.uuid
     console.log(new Date() + ': Connecting to relay server')
 
-    const _ws = new Websock(`${scheme}://${addr}:21119`, false)
+    const _ws = new Websock(`${wsBase}/ws/relay`, false)
     await _ws.open()
     console.log(new Date() + ': Connected to relay server')
     const request_relay = rendezvous.RequestRelay.fromPartial({
@@ -94,5 +96,5 @@ export async function getPeerSlat (id) {
 }
 
 export function getV2ShareUrl (token) {
-  return `${app.setting.rustdeskConfig.api_server}/webclient2/#/?share_token=${token}`
+  return `${app.setting.rustdeskConfig.api_server}/webclient/#/?share_token=${token}`
 }
